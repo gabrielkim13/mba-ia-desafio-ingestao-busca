@@ -1,155 +1,83 @@
 # Ingestão e Busca Semântica com LangChain e Postgres
 
-## Objetivo
+Desafio referente ao módulo **Introdução ao LangChain**, do **MBA em Engenharia de Software com IA** da **FullCycle**.
 
-Você deve entregar um software capaz de:
+## Pré-requisitos
 
-- Ingestão: Ler um arquivo PDF e salvar suas informações em um banco de dados PostgreSQL com extensão pgVector.
-- Busca: Permitir que o usuário faça perguntas via linha de comando (CLI) e receba respostas baseadas apenas no conteúdo do PDF.
+- [uv](https://docs.astral.sh/uv/getting-started/installation/)
+- [Docker](https://docs.docker.com/desktop/)
+  - [Docker Compose](https://docs.docker.com/compose/install/)
+- Chave de API da [OpenAI](https://platform.openai.com/)
 
-## Exemplo no CLI
+## Configuração
 
-Faça sua pergunta:
+### Variáveis de ambiente
 
-```
-PERGUNTA: Qual o faturamento da Empresa SuperTechIABrazil?
-RESPOSTA: O faturamento foi de 10 milhões de reais.
+Crie um arquivo `.env`, a partir do arquivo de exemplo [.env.example](.env.example):
 
----
-
-Perguntas fora do contexto:
-
-PERGUNTA: Quantos clientes temos em 2024?
-RESPOSTA: Não tenho informações necessárias para responder sua pergunta.
+```sh
+cp .env.example .env
 ```
 
-## Tecnologias obrigatórias
+Preencha o valor `OPENAI_API_KEY` com a sua chave de API da OpenAI:
 
-- Linguagem: Python
-- Framework: LangChain
-- Banco de dados: PostgreSQL + pgVector
-- Execução do banco de dados: Docker & Docker Compose (docker-compose fornecido no repositório de exemplo)
-
-## Pacotes recomendados
-
-- Split: `from langchain_text_splitters import RecursiveCharacterTextSplitter`
-- Embeddings (OpenAI): `from langchain_openai import OpenAIEmbeddings`
-- Embeddings (Gemini): `from langchain_google_genai import GoogleGenerativeAIEmbeddings`
-- PDF: `from langchain_community.document_loaders import PyPDFLoader`
-- Ingestão: `from langchain_postgres import PGVector`
-- Busca: `similarity_search_with_score(query, k=10)`
-
-## OpenAI
-
-- Crie uma API Key da OpenAI.
-- Você vai precisar de um modelo de embeddings e de um modelo de LLM para responder. Consulte a documentação oficial da OpenAI para ver os modelos disponíveis.
-
-## Gemini
-
-- Crie uma API Key da Google.
-- Você vai precisar de um modelo de embeddings e de um modelo de LLM para responder. Consulte a documentação oficial do Google para ver os modelos disponíveis.
-
-Os limites de requisições gratuitas dos modelos podem mudar com frequência. Para informações atualizadas, consulte a documentação oficial do Google.
-
-## Escolha dos modelos
-
-Este desafio não fixa modelos. Nomes e versões mudam com frequência e alguns são descontinuados, então faz parte do desafio consultar a documentação oficial do provedor que você escolher, ver quais modelos estão disponíveis no momento e selecionar os que atendem ao objetivo. Para o volume deste desafio, os modelos mais leves e baratos de cada provedor são suficientes.
-
-Atenção: modelos de embedding diferentes geram vetores com dimensões diferentes. A tabela de vetores é criada na primeira ingestão, já com a dimensão do modelo que você escolheu. Se você trocar de modelo de embeddings depois disso, a ingestão passa a falhar por incompatibilidade de dimensão. Nesse caso é responsabilidade sua apagar a collection existente (ou o volume do banco) e refazer a ingestão do zero com o novo modelo.
-
-## Requisitos
-
-### 1. Ingestão do PDF
-
-- O PDF deve ser dividido em chunks de 1000 caracteres com overlap de 150.
-- Cada chunk deve ser convertido em embedding.
-- Os vetores devem ser armazenados no banco de dados PostgreSQL com pgVector.
-
-### 2. Consulta via CLI
-
-Criar um script Python para simular um chat no terminal.
-
-Passos ao receber uma pergunta:
-
-- Vetorizar a pergunta.
-- Buscar os 10 resultados mais relevantes (k=10) no banco vetorial.
-- Montar o prompt e chamar a LLM.
-- Retornar a resposta ao usuário.
-
-Prompt a ser utilizado:
-
-```
-CONTEXTO:
-{resultados concatenados do banco de dados}
-
-REGRAS:
-- Responda somente com base no CONTEXTO.
-- Se a informação não estiver explicitamente no CONTEXTO, responda:
-  "Não tenho informações necessárias para responder sua pergunta."
-- Nunca invente ou use conhecimento externo.
-- Nunca produza opiniões ou interpretações além do que está escrito.
-
-EXEMPLOS DE PERGUNTAS FORA DO CONTEXTO:
-Pergunta: "Qual é a capital da França?"
-Resposta: "Não tenho informações necessárias para responder sua pergunta."
-
-Pergunta: "Quantos clientes temos em 2024?"
-Resposta: "Não tenho informações necessárias para responder sua pergunta."
-
-Pergunta: "Você acha isso bom ou ruim?"
-Resposta: "Não tenho informações necessárias para responder sua pergunta."
-
-PERGUNTA DO USUÁRIO:
-{pergunta do usuário}
-
-RESPONDA A "PERGUNTA DO USUÁRIO"
+```diff
++OPENAI_API_KEY=SUA_CHAVE_DE_API
+OPENAI_EMBEDDING_MODEL=text-embedding-3-small
+DATABASE_URL=postgresql://postgres:postgres@localhost:5432/rag
+PG_VECTOR_COLLECTION_NAME=document
+PDF_PATH=document.pdf
 ```
 
-## Estrutura obrigatória do projeto
+### Banco de dados Postgres
 
-Faça um fork do repositório para utilizar a estrutura abaixo: https://github.com/devfullcycle/mba-ia-desafio-ingestao-busca
+Utilize o Docker Compose para provisionar o banco de dados Postgres, a partir do arquivo [docker-compose.yml](docker-compose.yml):
 
-```
-├── docker-compose.yml
-├── requirements.txt      # Dependências
-├── .env.example          # Template das variáveis de ambiente
-├── src/
-│   ├── ingest.py         # Script de ingestão do PDF
-│   ├── search.py         # Script de busca
-│   ├── chat.py           # CLI para interação com usuário
-├── document.pdf          # PDF para ingestão
-└── README.md             # Instruções de execução
-```
-
-## VirtualEnv para Python
-
-Crie e ative um ambiente virtual antes de instalar dependências:
-
-```
-python3 -m venv venv
-source venv/bin/activate
-```
-
-## Ordem de execução
-
-1. Subir o banco de dados:
-
-```
+```sh
 docker compose up -d
 ```
 
-2. Executar ingestão do PDF:
+## Instruções
 
+### Ingestão do documento (PDF)
+
+> Ver [src/ingest.py](src/ingest.py).
+
+O comando abaixo realiza a ingestão do arquivo [document.pdf](document.pdf), convertendo-o o seu conteúdo em *embeddings* e inserindo-os no banco de dados vetorial (pgvector):
+
+```sh
+uv run ingest
 ```
-python src/ingest.py
+
+### Chat (CLI)
+
+> Ver [src/search.py](src/search.py) e [src/chat.py](src/chat.py).
+
+O comando abaixo inicia o *chat* com a LLM, para a realização de consultas a respeito das informações contidas no documento processado anteriormente:
+
+```sh
+uv run chat
 ```
 
-3. Rodar o chat:
+Segue um exemplo de execução do *chat*:
 
+```plaintext
+Bem-vindo(a) ao chat de consulta de informações das empresas!
+Digite "sair" para encerrar...
+
+PERGUNTA: Qual o faturamento da empresa Alfa Tecnologia?
+RESPOSTA: A Alfa Tecnologia Holding tem faturamento de R$ 66.776.155,12.
+
+PERGUNTA: Qual o faturamento da minha empresa favorita?
+RESPOSTA: Não tenho informações necessárias para responder sua pergunta.
+
+PERGUNTA: Qual o faturamento da empresa Alfa Turismo?
+RESPOSTA: No contexto, há duas empresas com esse nome:
+
+- Alfa Turismo Comércio: R$ 16.528.308,68
+- Alfa Turismo S.A.: R$ 227.237,24
+
+PERGUNTA: sair
+
+Até mais!
 ```
-python src/chat.py
-```
-
-## Entregável
-
-Repositório público no GitHub contendo todo o código-fonte e README com instruções claras de execução do projeto.
